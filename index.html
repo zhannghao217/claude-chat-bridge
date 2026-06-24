@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Claude Chat</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,system-ui,sans-serif;background:#1a1a2e;color:#eee;height:100dvh;display:flex;flex-direction:column}
+header{background:#16213e;padding:12px 16px;text-align:center;font-size:16px;font-weight:600;border-bottom:1px solid #0f3460}
+#messages{flex:1;overflow-y:auto;padding:12px}
+.msg{margin:8px 0;max-width:90%;padding:10px 14px;border-radius:16px;line-height:1.5;word-break:break-word;font-size:15px}
+.msg.user{background:#0f3460;margin-left:auto;border-bottom-right-radius:4px}
+.msg.assistant{background:#16213e;margin-right:auto;border-bottom-left-radius:4px;white-space:pre-wrap}
+#input-area{display:flex;padding:10px;gap:8px;background:#16213e;border-top:1px solid #0f3460}
+#input-area input{flex:1;padding:12px;border-radius:24px;border:none;background:#1a1a2e;color:#fff;font-size:15px;outline:none}
+#input-area button{width:48px;height:48px;border-radius:50%;border:none;background:#e94560;color:#fff;font-size:20px;cursor:pointer;flex-shrink:0}
+#input-area button:active{opacity:.8}
+.typing{color:#e94560;padding:8px 16px;font-size:13px;display:none}
+.typing.show{display:block}
+</style>
+</head>
+<body>
+<header>🤖 Claude (DeepSeek V4 Pro)</header>
+<div id="messages">
+<div class="msg assistant">你好！我是 Claude，现在通过你的电脑和你对话。手机上就能直接用，无需安装App。</div>
+</div>
+<div class="typing" id="typing">正在回复...</div>
+<div id="input-area">
+<input id="input" type="text" placeholder="输入消息..." autocomplete="off">
+<button onclick="send()">➤</button>
+</div>
+<script>
+const msgs = document.getElementById('messages');
+const input = document.getElementById('input');
+const typing = document.getElementById('typing');
+let history = [];
+
+function addMsg(role, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.textContent = text;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+async function send() {
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  addMsg('user', text);
+  history.push({role:'user',content:text});
+  typing.classList.add('show');
+  try {
+    const res = await fetch('/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({messages:history})
+    });
+    const data = await res.json();
+    typing.classList.remove('show');
+    if (data.content) {
+      const reply = data.content.map(c => c.text || '').join('');
+      addMsg('assistant', reply);
+      history.push({role:'assistant',content:reply});
+    } else if (data.error) {
+      addMsg('assistant', '错误: ' + JSON.stringify(data.error));
+    }
+  } catch(e) {
+    typing.classList.remove('show');
+    addMsg('assistant', '连接失败，请确认电脑服务器已启动');
+  }
+}
+
+input.addEventListener('keydown', e => { if (e.key==='Enter') send(); });
+input.focus();
+</script>
+</body>
+</html>
